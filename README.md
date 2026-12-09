@@ -10,7 +10,11 @@ Header, input panel, per-turn statistics, footer meters and the workspace diff, 
 
 ## Install
 
-Not published to npm. Pi installs it straight from the repository:
+```bash
+pi install npm:@wenzewoo/pi-veneer-tui
+```
+
+Or from the repository, following `main`:
 
 ```bash
 pi install git:github.com/wenzewoo/pi-veneer-tui
@@ -21,7 +25,7 @@ Changes to the TUI take effect on the next session, or immediately after `/reloa
 Uninstall:
 
 ```bash
-pi remove git:github.com/wenzewoo/pi-veneer-tui
+pi remove npm:@wenzewoo/pi-veneer-tui
 ```
 
 ### Updates

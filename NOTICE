@@ -1,0 +1,11 @@
+pi-veneer-tui
+Copyright 2026 wenzewoo
+
+This product is an unofficial customization for the Pi coding agent.
+It is not affiliated with, endorsed by, or sponsored by the Pi project.
+
+The startup banner renders a character-art reproduction of the Pi logo.
+"Pi" and the Pi logo are marks of the Pi project; they are used here only to
+identify the host application this skin is built for.
+
+Bundled free-software licenses: see LICENSE (Apache License, Version 2.0).

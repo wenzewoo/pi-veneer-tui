@@ -1,0 +1,60 @@
+{
+	"name": "pi-veneer-tui",
+	"version": "0.1.0",
+	"description": "Veneer for the Pi TUI: a panel-based header, footer, editor and dialog skin for the Pi coding agent",
+	"type": "module",
+	"license": "Apache-2.0",
+	"author": "wenzewoo",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/wenzewoo/pi-veneer-tui.git"
+	},
+	"homepage": "https://github.com/wenzewoo/pi-veneer-tui#readme",
+	"bugs": {
+		"url": "https://github.com/wenzewoo/pi-veneer-tui/issues"
+	},
+	"keywords": [
+		"pi",
+		"pi-package",
+		"pi-extension",
+		"tui",
+		"theme",
+		"ui",
+		"footer",
+		"editor",
+		"coding-agent"
+	],
+	"pi": {
+		"extensions": ["./index.ts"]
+	},
+	"files": [
+		"*.ts",
+		"assets",
+		"LICENSE",
+		"NOTICE",
+		"README.md",
+		"CHANGELOG.md"
+	],
+	"scripts": {
+		"typecheck": "tsc --noEmit",
+		"format": "biome format --write .",
+		"format:check": "biome format .",
+		"test": "npm run typecheck && npm run format:check"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-ai": "*",
+		"@earendil-works/pi-coding-agent": "*",
+		"@earendil-works/pi-tui": "*"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^2.6.10",
+		"@earendil-works/pi-ai": "1.8.0",
+		"@earendil-works/pi-coding-agent": "1.8.0",
+		"@earendil-works/pi-tui": "1.8.0",
+		"@types/node": "22.19.19",
+		"typescript": "5.9.3"
+	},
+	"engines": {
+		"node": ">=22.19"
+	}
+}

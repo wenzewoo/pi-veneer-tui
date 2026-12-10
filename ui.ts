@@ -66,6 +66,16 @@ export function thinkingToken(level: string | undefined): ThinkingToken {
 		: THINKING_TOKENS.off;
 }
 
+/**
+ * 思考等级的主色。亮色主题的 thinking token 偏淡，直接画竖条/阶梯
+ * 在白底上对比不足；往正文色压暗一档。深色主题保持原色。
+ */
+export function thinkingColor(level: string | undefined): Color {
+	const t = activeTheme();
+	const color = t.colors[thinkingToken(level)];
+	return t.appearance === "dark" ? color : mixColors(color, t.colors.text, 0.35);
+}
+
 export function pad(text: string, width: number): string {
 	return text + " ".repeat(Math.max(0, width - visibleWidth(text)));
 }
@@ -125,7 +135,7 @@ export function levelBars(level: string | undefined): string {
 
 	const mode = t.getColorMode();
 	const faint = t.getFgAnsi("dim");
-	const tone = index < 3 ? faint : foregroundAnsi(t.colors[thinkingToken(level)], mode);
+	const tone = index < 3 ? faint : foregroundAnsi(thinkingColor(level), mode);
 	const bars = BAR_STEPS.map((bar, step) => `${step < index ? tone : faint}${bar}`).join("");
 	return `${bars}\x1b[39m`;
 }
@@ -161,39 +171,107 @@ export function pulseAnsi(base: Color): string {
 /** 列表行的状态：当前行、已勾选行、普通行。 */
 export type RowTone = "current" | "checked" | "none";
 
+export interface StyledRow {
+	text: string;
+	tone: RowTone;
+	current: boolean;
+	checked: boolean;
+	/** 这一行原本带光标/勾选预留列，属于列表项（树形列表要保留它自己的缩进）。 */
+	list: boolean;
+}
+
+/** 去掉指定可见列区间，保留 ANSI 样式。 */
+function dropColumnsAt(line: string, start: number, columns: number): string {
+	const width = visibleWidth(line);
+	if (columns <= 0 || start >= width) return line;
+	const before = start > 0 ? sliceByColumn(line, 0, start) : "";
+	const afterStart = start + columns;
+	const after = afterStart < width ? sliceByColumn(line, afterStart, width - afterStart) : "";
+	return before + after;
+}
+
 /** 去掉第一个可见列区间，保留 ANSI 样式。 */
 function dropColumns(line: string, columns: number): string {
-	const width = visibleWidth(line);
-	return width <= columns ? "" : sliceByColumn(line, columns, width - columns);
+	return dropColumnsAt(line, 0, columns);
+}
+
+/** 列表行的光标：不同组件用不同箭头，统一在这里识别。 */
+const CURSORS = ["→", "›", "❯", "▸"] as const;
+const CURSOR_LINE = /^\s*[→›❯▸] /;
+
+/**
+ * 列表用光标标记当前行、`✓ ` 表示已勾选，各占两列，其余行跟着缩进。
+ * 这里去掉这两列，改由调用方用底色和统一的状态栏区分。
+ *
+ * 标记不一定在第 0 列：内置对话框的列表行前面还有 `Text` 的留白，
+ * 所以先按实际出现的位置确定缩进，再去掉对应的两列。
+ */
+export function restyleListRows(lines: readonly string[]): StyledRow[] {
+	const visible = lines.map((line) => stripTerminalSequences(line));
+	const cursorLine = visible.find((line) => CURSOR_LINE.test(line));
+	const checkLine = visible.find((line) => /^\s*✓ /.test(line));
+	const cursorAt = cursorLine ? cursorLine.search(/[→›❯▸]/) : -1;
+	const checkAt = checkLine ? checkLine.indexOf("✓") : -1;
+	const markerIndent = Math.max(0, cursorAt >= 0 ? cursorAt : checkAt);
+	const hasCursor = cursorLine !== undefined;
+	const marker = (raw: string) => raw.slice(markerIndent, markerIndent + 2);
+	const isCursor = (raw: string) => CURSORS.some((cursor) => marker(raw) === `${cursor} `);
+
+	// 先去掉为光标预留的列，再看有没有勾选列
+	const withoutCursor = lines.map((line, index) => {
+		const raw = visible[index] ?? "";
+		const current = hasCursor && isCursor(raw);
+		const strip = hasCursor && (current || marker(raw) === "  ");
+		return {
+			text: strip ? dropColumnsAt(line, markerIndent, 2) : line,
+			rest: strip ? raw.slice(0, markerIndent) + raw.slice(markerIndent + 2) : raw,
+			current,
+			list: strip,
+		};
+	});
+	const hasCheck = withoutCursor.some((row) => marker(row.rest) === "✓ ");
+
+	return withoutCursor.map(({ text, rest, current, list }) => {
+		const checked = hasCheck && marker(rest) === "✓ ";
+		if (hasCheck && (checked || marker(rest) === "  ")) {
+			text = dropColumnsAt(text, markerIndent, 2);
+			rest = rest.slice(0, markerIndent) + rest.slice(markerIndent + 2);
+			list = true;
+		}
+		// 搜索框的提示符占两列，对话框里不需要
+		if (marker(rest) === "> ") text = dropColumnsAt(text, markerIndent, 2);
+		return {
+			text,
+			tone: current ? "current" : checked ? "checked" : "none",
+			current,
+			checked,
+			list,
+		};
+	});
+}
+
+/** 去掉行首空白，保留 ANSI 样式。用于把所有面板内容拉到同一条左边线。 */
+export function stripLeadingSpace(line: string): string {
+	const visible = stripTerminalSequences(line);
+	const leading = visible.length - visible.trimStart().length;
+	return leading > 0 ? dropColumnsAt(line, 0, leading) : line;
+}
+
+/** 只含空白的行，用于裁掉面板顶部和底部的留白。 */
+export function isBlankLine(line: string): boolean {
+	return stripTerminalSequences(line).trim() === "";
 }
 
 /**
- * 列表用 `→ ` 表示当前行、`✓ ` 表示已勾选，各占两列，其余行跟着缩进。
- * 这里去掉这两列，改由调用方用底色区分状态。
+ * 列表行最前面的两列，和斜杠菜单一致：当前行 `▎ `，已勾选行 `✓ `。
+ * 勾选优先：选中行本来就有底色，勾选状态更容易丢，所以让 `✓` 留下。
+ * 非列表行传 false,false，得到两列空白。
  */
-export function restyleListRows(lines: readonly string[]): { text: string; tone: RowTone }[] {
-	const visible = lines.map((line) => stripTerminalSequences(line));
-	const hasArrow = visible.some((line) => line.startsWith("→ "));
-
-	// 先去掉为箭头预留的列，再看有没有勾选列
-	const withoutArrow = lines.map((line, index) => {
-		const raw = visible[index] ?? "";
-		const current = hasArrow && raw.startsWith("→ ");
-		const strip = hasArrow && (current || raw.startsWith("  "));
-		return { text: strip ? dropColumns(line, 2) : line, rest: raw.slice(strip ? 2 : 0), current };
-	});
-	const hasCheck = withoutArrow.some((row) => row.rest.startsWith("✓ "));
-
-	return withoutArrow.map(({ text, rest, current }) => {
-		const checked = hasCheck && rest.startsWith("✓ ");
-		if (hasCheck && (checked || rest.startsWith("  "))) {
-			text = dropColumns(text, 2);
-			rest = rest.slice(2);
-		}
-		// 搜索框的提示符占两列，对话框里不需要
-		if (rest.startsWith("> ")) text = dropColumns(text, 2);
-		return { text, tone: current ? "current" : checked ? "checked" : "none" };
-	});
+export function rowMarker(current: boolean, checked: boolean): string {
+	const t = activeTheme();
+	if (checked) return `${t.fg("success", "✓")} `;
+	if (current) return `${t.fg("accent", "▎")} `;
+	return "  ";
 }
 
 /** 行状态对应的底色：当前行用选中色，已勾选行用同色淡化。 */

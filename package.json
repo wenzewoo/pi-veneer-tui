@@ -1,6 +1,6 @@
 {
 	"name": "@wenzewoo/pi-veneer-tui",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"description": "Veneer for the Pi TUI: a panel-based header, footer, editor and dialog skin for the Pi coding agent",
 	"type": "module",
 	"license": "Apache-2.0",
@@ -25,7 +25,9 @@
 		"coding-agent"
 	],
 	"pi": {
-		"extensions": ["./index.ts"],
+		"extensions": [
+			"./index.ts"
+		],
 		"image": "https://github.com/wenzewoo/pi-veneer-tui/raw/refs/heads/main/assets/screenshot.webp"
 	},
 	"files": [

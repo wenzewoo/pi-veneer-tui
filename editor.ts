@@ -11,7 +11,7 @@ import {
 	visibleWidth,
 } from "@earendil-works/pi-tui";
 import { activeContext, activeTheme, runtime } from "./runtime.ts";
-import { fillPanel, fit, pad, PANEL_BG, pulseAnsi, restyleListRows, rowBackground, thinkingToken } from "./ui.ts";
+import { fillPanel, fit, pad, PANEL_BG, pulseAnsi, restyleListRows, rowBackground, thinkingColor } from "./ui.ts";
 
 /** 输入区是一块填充底色的面板：左侧一条状态色竖条，正文紧邻其后。 */
 const FIELD_BG: ThemeBg = PANEL_BG;
@@ -100,7 +100,7 @@ export class PiTuiEditor extends CustomEditor {
 	/** 状态色：bash 模式用 bashMode，其余跟随思考等级。 */
 	private accentColor(): Color {
 		const t = activeTheme();
-		return this.getText().startsWith("!") ? t.colors.bashMode : t.colors[thinkingToken(activeContext().thinkingLevel)];
+		return this.getText().startsWith("!") ? t.colors.bashMode : thinkingColor(activeContext().thinkingLevel);
 	}
 
 	/** 正文行：竖条 + 编辑器内容，整行铺满面板底色。 */

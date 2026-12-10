@@ -89,7 +89,9 @@ export default function piTui(pi: ExtensionAPI) {
 	pi.on("session_start", (_event, ctx) => {
 		if (ctx.mode !== "tui") return;
 		runtime.ctx = ctx;
-		if (ADOPTS_RESOURCES) applyPanelStyle();
+		// 对话框样式只依赖各类的 render() 输出，类不存在时 patch() 会自行跳过；
+		// 1.9.x 的对话框布局与 1.8.x 一致，不再跟着资源清单的版本门一起关闭。
+		applyPanelStyle();
 		install(ctx);
 		scheduleWorkspaceRefresh(pi);
 	});

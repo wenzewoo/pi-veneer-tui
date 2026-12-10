@@ -44,28 +44,34 @@ A changelog is shown on the first launch after the `version` field in `package.j
 | Footer | One line of key facts | Two-column layout: status dot, model, thinking level, workspace diff, cost, context meter; the workspace path degrades to its tail on narrow terminals |
 | Input box | Plain text between thin rules | Filled panel with a status bar on the left that follows the thinking level and pulses while the agent works |
 | Autocomplete menu | Thin-ruled list | Same panel, selection and checked rows shown by background color instead of `→` / `✓` |
-| Dialogs | Thin-ruled boxes | Same filled panel, selection by background color |
+| Dialogs | Thin-ruled boxes | Same filled panel; the two-column gutter matches the slash-command menu (accent bar for the current row, check mark for checked rows); titles, descriptions, hints and list labels share one left edge, consecutive blank rows collapse to one, and one row of padding sits above and below |
 | Turn statistics | Nothing | One line after each reply: time, tok/s, input (cached), output; persisted with the session |
 
 Everything degrades to stock Pi output rather than failing: if a structure this skin relies on is missing, that part is skipped and the rest still applies.
+
+Inside dialog panels, every non-tree line is pulled to the same left edge, two columns in like the slash-command menu. The gutter carries the selection bar and check mark, so titles, descriptions, hints and list labels all start at the same column. Leading and trailing blank rows are trimmed, consecutive blank rows collapse to one, and one row of panel padding is added above and below so the content does not touch the panel edges. Session and tree selectors keep their structural tree indentation after the gutter.
+
+Selectors that Pi does not export from its package root, such as `ScopedModelsSelectorComponent`, `ConfigSelectorComponent` and `TrustSelectorComponent`, are matched through their shared `Container.render` and get the same treatment.
 
 ## Compatibility
 
 | Pi version | Banner table | Dialog panels | Header / footer / editor |
 | --- | --- | --- | --- |
 | 1.8.x | yes | yes | yes |
-| other | no | no | yes |
+| 1.9.x | no | yes | yes |
+| other | no | classes present | yes |
 
-The banner table and the dialog panels reach into Pi internals: the resource container's position in the component tree, and the `render()` method of the built-in dialog classes. Both are gated behind an exact `1.8.x` version check (`index.ts`, `panels.ts`) and silently skip on any other version. The header, footer, editor and turn statistics only use the public extension API and work on any version that has `setHeader` / `setFooter` / `setEditorComponent`.
+The banner table reaches into the resource container's position in the component tree, so it stays gated behind an exact `1.8.x` version check (`index.ts`). The dialog panels patch the built-in dialog classes by name: each class is checked at runtime and silently skipped when it is missing, so the panel style also applies on 1.9.x. The header, footer, editor and turn statistics only use the public extension API and work on any version that has `setHeader` / `setFooter` / `setEditorComponent`.
 
-If you run a newer Pi and those two areas stopped applying, that is the version gate, not a bug in the rest of the skin.
+If the banner table stops applying on a newer Pi, that is the version gate, not a bug in the rest of the skin.
 
 ## Colours
 
 The skin has no palette of its own. It reads the active theme (`ctx.ui.theme`), so it follows `/theme` including custom themes:
 
 - Panel background → `toolPendingBg`
-- Accent, thinking levels, diff colours, meter tones → the theme's existing tokens
+- Accent, thinking levels, diff colours, meter tones, list markers → the theme's existing tokens (`accent` for the current-row bar, `success` for check marks)
+- Thinking-level colours are mixed toward `text` on light themes, so the footer bars and the editor status bar keep their contrast on a light background
 - The working pulse interpolates between the thinking color and the accent, toward black on light themes and white on dark ones
 
 ## Development

@@ -283,9 +283,17 @@ export function rowBackground(tone: RowTone): ThemeBg | Color {
 }
 
 export function formatTokens(count: number): string {
-	if (count >= 1_000_000) return `${trimNumber(count / 1_000_000)}M`;
-	if (count >= 1000) return `${trimNumber(count / 1000)}k`;
-	return `${Math.round(count)}`;
+	if (count < 999.5) return `${Math.round(count)}`;
+	if (count < 1_000_000) {
+		// 先按显示精度舍入，999,950 才能进位成 1M，而不是 1000k。
+		const thousands = Math.round(count / 100) / 10;
+		return thousands < 1_000 ? `${trimNumber(thousands)}k` : "1M";
+	}
+	if (count < 1_000_000_000) {
+		const millions = Math.round(count / 100_000) / 10;
+		return millions < 1_000 ? `${trimNumber(millions)}M` : "1B";
+	}
+	return `${trimNumber(Math.round(count / 100_000_000) / 10)}B`;
 }
 
 /** 保留一位小数，整数不带 `.0`。 */
@@ -321,10 +329,12 @@ export function tailPath(path: string, width: number): string {
 }
 
 export function formatDuration(ms: number): string {
-	if (ms < 1000) return `${Math.max(1, Math.round(ms))}ms`;
-	if (ms < 60_000) return `${trimNumber(ms / 1000)}s`;
-	const minutes = Math.floor(ms / 60_000);
-	const seconds = Math.round((ms % 60_000) / 1000);
+	if (ms < 1000) return `${Math.round(ms)}ms`;
+	if (ms < 59_500) return `${trimNumber(ms / 1000)}s`;
+	// 秒数先进位到分钟，119.5s 要显示 2m，不能是 1m60s。
+	const totalSeconds = Math.round(ms / 1000);
+	const minutes = Math.floor(totalSeconds / 60);
+	const seconds = totalSeconds % 60;
 	return seconds === 0 ? `${minutes}m` : `${minutes}m${`${seconds}`.padStart(2, "0")}s`;
 }
 

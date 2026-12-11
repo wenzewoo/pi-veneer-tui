@@ -14,17 +14,26 @@ const DROP_ORDER = ["cached", "speed"];
 
 /** 每轮一份，随会话持久化，重开会话也能看到。 */
 export interface TurnRecord {
-	/** 未命中缓存的输入 token。 */
+	/** 未命中缓存的输入 token（整轮所有请求之和）。 */
 	input: number;
 	output: number;
-	/** 命中缓存的 token：cacheRead + cacheWrite。 */
+	/** 命中缓存的 token：cacheRead + cacheWrite（整轮所有请求之和）。 */
 	cached: number;
 	/** 本轮费用，美元。 */
 	cost: number;
-	/** 生成窗口秒数（首个 token 到结束），用来算 tok/s。 */
+	/** 生成窗口秒数（message_start → message_end 之和），用来算 tok/s。 */
 	streamSeconds: number;
 	/** 整轮秒数，含工具调用。 */
 	seconds: number;
+	/**
+	 * 新版统计（旧记录没有这些字段）：本轮最后一次有效请求的 prompt 与缓存，
+	 * 即本轮结束时的上下文输入，不是所有请求之和。
+	 */
+	lastPrompt?: number;
+	lastCached?: number;
+	/** 新版统计：本轮结束时的上下文占用，窗口未知时省略。 */
+	contextUsed?: number | null;
+	contextWindow?: number;
 }
 
 export function registerTurnStats(pi: ExtensionAPI): void {
@@ -36,22 +45,26 @@ export function registerTurnStats(pi: ExtensionAPI): void {
 /** 把当前运行时里这一轮的统计落成条目，位置就在这轮回复之后。 */
 export function appendTurnStats(pi: ExtensionAPI): void {
 	const turn = runtime.turn;
-	const input = turn.input ?? 0;
-	const output = turn.output ?? 0;
-	if (turn.startedAt === 0 || (input === 0 && output === 0)) return;
+	const last = turn.lastPrompt;
+	if (turn.startedAt === 0 || last === undefined) return;
 
 	const endedAt = turn.endedAt ?? Date.now();
 	pi.appendEntry<TurnRecord>(CUSTOM_TYPE, {
-		input,
-		output,
-		cached: turn.cached ?? 0,
-		cost: turn.cost ?? 0,
+		input: turn.input,
+		output: turn.output,
+		cached: turn.cached,
+		cost: turn.cost,
 		seconds: (endedAt - turn.startedAt) / 1000,
-		streamSeconds: (endedAt - (turn.messageAt ?? turn.startedAt)) / 1000,
+		streamSeconds: turn.streamMs / 1000,
+		lastPrompt: last.prompt,
+		lastCached: last.cachedRead + last.cachedWrite,
+		...(turn.contextWindow !== undefined
+			? { contextUsed: turn.contextUsed ?? null, contextWindow: turn.contextWindow }
+			: {}),
 	});
 }
 
-/** 单行统计：◷ 耗时 · ↯ 速度 · ⇡ 输入 (缓存) ⇣ 输出。 */
+/** 单行统计：◷ 耗时 · ↯ 速度 · ⇡ 本轮上下文 (缓存) ⇣ 本轮输出。 */
 class TurnStatsLine implements Component {
 	private readonly record: TurnRecord;
 	private readonly expanded: boolean;
@@ -70,23 +83,46 @@ class TurnStatsLine implements Component {
 		const muted = (text: string) => this.theme.fg("muted", text);
 
 		// 极快的回复（不足 0.1 秒）按 0.1 秒计，避免出现几千 tok/s 的假数字。
-		const speed = this.record.output / Math.max(this.record.streamSeconds, 0.1);
+		const speed = this.record.output > 0 ? this.record.output / Math.max(this.record.streamSeconds, 0.1) : undefined;
+		// 新版记录带 lastPrompt：⇡ 是最后一次请求的上下文输入；旧记录仍是旧的输入 + 缓存。
+		const current = this.record.lastPrompt !== undefined;
+		const cached = current ? (this.record.lastCached ?? 0) : this.record.cached;
 		const hidden = new Set<string>();
 		// 没命中缓存时，tokens 里的括号整段不显示。
-		if (this.record.cached === 0) hidden.add("cached");
+		if (cached === 0) hidden.add("cached");
 
 		// cached 嵌在 tokens 里，所以按 key 标隐藏，宽度不够时整段括号一起消失。
 		const parts: [string, () => string][] = [
 			["time", () => `${dim("◷")} ${muted(formatDuration(this.record.seconds * 1000))}`],
-			["speed", () => `${dim("↯")} ${muted(`${speed >= 100 ? Math.round(speed) : Math.round(speed * 10) / 10}tok/s`)}`],
+			[
+				"speed",
+				() =>
+					speed === undefined
+						? ""
+						: `${dim("↯")} ${muted(`${speed >= 100 ? Math.round(speed) : Math.round(speed * 10) / 10}tok/s`)}`,
+			],
 			[
 				"tokens",
-				() =>
-					`${dim("⇡")} ${muted(formatTokens(this.record.input))}${
-						hidden.has("cached") ? "" : dim(` (${formatTokens(this.record.cached)} cached)`)
-					} ${dim("⇣")} ${muted(formatTokens(this.record.output))}`,
+				() => {
+					const prompt = current ? (this.record.lastPrompt ?? 0) : this.record.input;
+					const cache = hidden.has("cached") ? "" : dim(` (${formatTokens(cached)} cached)`);
+					return `${dim("⇡")} ${muted(formatTokens(prompt))}${cache} ${dim("⇣")} ${muted(formatTokens(this.record.output))}`;
+				},
 			],
 			["gen", () => (this.expanded ? dim(`gen ${formatDuration(this.record.streamSeconds * 1000)}`) : "")],
+			[
+				"ctx",
+				() =>
+					this.expanded && this.record.contextWindow !== undefined
+						? dim(
+								`ctx ${
+									this.record.contextUsed == null
+										? "—"
+										: `${formatTokens(this.record.contextUsed)}/${formatTokens(this.record.contextWindow)}`
+								}`,
+							)
+						: "",
+			],
 		];
 
 		const build = () =>

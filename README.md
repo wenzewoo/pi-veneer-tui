@@ -45,7 +45,7 @@ A changelog is shown on the first launch after the `version` field in `package.j
 | Input box | Plain text between thin rules | Filled panel with a status bar on the left that follows the thinking level and pulses while the agent works |
 | Autocomplete menu | Thin-ruled list | Same panel, selection and checked rows shown by background color instead of `→` / `✓` |
 | Dialogs | Thin-ruled boxes | Same filled panel; the two-column gutter matches the slash-command menu (accent bar for the current row, check mark for checked rows); titles, descriptions, hints and list labels share one left edge, consecutive blank rows collapse to one, and one row of padding sits above and below |
-| Turn statistics | Nothing | One line after each reply: time, tok/s, input (cached), output; persisted with the session |
+| Turn statistics | Nothing | One persisted line per turn: time, tok/s, the turn's ending context (cached) and all output it generated |
 
 Everything degrades to stock Pi output rather than failing: if a structure this skin relies on is missing, that part is skipped and the rest still applies.
 

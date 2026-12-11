@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.1]
+
+- Turn statistics now match pi-acp's definition: one line per user turn (all model requests until
+  `agent_settled`) instead of one line per reply. `⇡` is the prompt of the turn's last request —
+  the context the turn ended on — with its cached tokens; `⇣` is all output generated in the turn.
+  Billed totals, cache, cost and context-window occupancy stay in the persisted entry, and the
+  expanded line shows `ctx`
+- Speed is output tokens over assistant message streaming time only (`message_start` →
+  `message_end`), so tool execution no longer dilutes tok/s, and a zero-output turn hides the field
+- Token and duration formatting carries at unit boundaries: `119.5s` prints `2m`, not `1m60s`,
+  and `999,950` tokens print `1M`, not `1000k`
+
 ## [0.2.0]
 
 - Dialog panels now apply on Pi 1.9.x as well; the banner resource table remains 1.8.x-only

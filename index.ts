@@ -4,7 +4,7 @@ import { PiTuiEditor } from "./editor.ts";
 import { createFooter } from "./footer.ts";
 import { createHeader } from "./header.ts";
 import { applyPanelStyle } from "./panels.ts";
-import { runtime } from "./runtime.ts";
+import { emptyTurn, runtime } from "./runtime.ts";
 import { appendTurnStats, registerTurnStats } from "./turn.ts";
 import { scheduleWorkspaceRefresh, stopWorkspaceRefresh } from "./workspace.ts";
 
@@ -99,31 +99,67 @@ export default function piTui(pi: ExtensionAPI) {
 	/** 工具调用可能改文件，结束后重算一次工作区摘要。 */
 	pi.on("tool_execution_end", () => scheduleWorkspaceRefresh(pi));
 
-	pi.on("turn_start", () => {
-		runtime.turn = { startedAt: Date.now() };
+	/** 每个 user prompt 开始新一轮；retry / continue 走同一个 run，不会触发这里。 */
+	pi.on("before_agent_start", () => {
+		runtime.turn = emptyTurn();
 	});
 
-	/** 首个 token 到达的时间，用来排除等待时间算 tok/s。 */
+	/** 每个 assistant 消息的流式窗口从这里开始。 */
 	pi.on("message_start", (event) => {
 		if (event.message.role !== "assistant") return;
-		runtime.turn.messageAt ??= Date.now();
+		runtime.turn.messageStartedAt = Date.now();
 	});
 
-	/** 这轮结束后把统计作为独立条目追加到回复后面，每轮一条。 */
-	pi.on("turn_end", (event) => {
+	/** 累计整轮用量；prompt 取最后一次有效请求，作为本轮结束时的上下文输入。 */
+	pi.on("message_end", (event) => {
 		if (event.message.role !== "assistant") return;
-		const { usage } = event.message;
-		runtime.turn.input = usage.input;
-		runtime.turn.output = usage.output;
-		runtime.turn.cached = usage.cacheRead + usage.cacheWrite;
-		runtime.turn.cost = usage.cost.total;
-		runtime.turn.endedAt = Date.now();
+		const turn = runtime.turn;
+		const endedAt = Date.now();
+		const startedAt = turn.messageStartedAt;
+		turn.messageStartedAt = undefined;
+		const usage = event.message.usage;
+		if (usage === undefined) return;
+
+		const input = usage.input;
+		const output = usage.output;
+		const cachedRead = usage.cacheRead;
+		const cachedWrite = usage.cacheWrite;
+		const prompt = input + cachedRead + cachedWrite;
+		if (prompt + output <= 0) return;
+
+		turn.input += input;
+		turn.output += output;
+		turn.cached += cachedRead + cachedWrite;
+		turn.cost += usage.cost.total;
+		if (prompt > 0) turn.lastPrompt = { prompt, cachedRead, cachedWrite };
+		// 和 pi-acp 一致：速度 = 整轮输出 / 所有 assistant 消息的流式时间之和。
+		if (startedAt !== undefined) {
+			turn.streamMs += Math.max(0, endedAt - startedAt);
+		}
+	});
+
+	/** 这轮结束后把整轮统计作为独立条目追加到回复后面。 */
+	pi.on("turn_end", () => {
 		scheduleWorkspaceRefresh(pi);
+	});
+
+	pi.on("agent_start", () => {
+		// 第一次 agent_start 才是本轮真正开始；retry / continue 复用同一个 startedAt。
+		if (runtime.turn.startedAt === 0) runtime.turn.startedAt = Date.now();
+		setWorking(true);
+	});
+	pi.on("agent_settled", () => {
+		setWorking(false);
+		const turn = runtime.turn;
+		if (turn.startedAt === 0 || turn.lastPrompt === undefined) return;
+		turn.endedAt = Date.now();
+		const context = runtime.ctx?.getContextUsage();
+		if (context !== undefined) {
+			turn.contextUsed = context.tokens;
+			turn.contextWindow = context.contextWindow;
+		}
 		if (runtime.ctx?.mode === "tui") appendTurnStats(pi);
 	});
-
-	pi.on("agent_start", () => setWorking(true));
-	pi.on("agent_settled", () => setWorking(false));
 	pi.on("session_shutdown", () => {
 		setWorking(false);
 		stopWorkspaceRefresh();

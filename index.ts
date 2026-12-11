@@ -12,8 +12,8 @@ import { scheduleWorkspaceRefresh, stopWorkspaceRefresh } from "./workspace.ts";
 const FRAME_MS = 80;
 const PHASE_STEP = 0.05;
 
-/** 组件树布局是 pi 1.8.x 的内部结构；其他版本不做接管，避免摘错容器。 */
-const ADOPTS_RESOURCES = VERSION.startsWith("1.8.");
+/** 已核对 pi 1.8.x／1.9.x 的资源容器位置；其他版本保留内置布局。 */
+const ADOPTS_RESOURCES = VERSION.startsWith("1.8.") || VERSION.startsWith("1.9.");
 
 /** 占位组件：记住被摘下的原容器，扩展重载后还能从组件树里找回来。 */
 interface ResourceSlot extends Component {
@@ -41,8 +41,8 @@ function setWorking(working: boolean): void {
 }
 
 /**
- * 内置的已加载资源清单紧跟在 header 容器之后。把它在组件树里换成空组件，
- * 横幅改为读取它的内容并渲染成表格。宿主之后仍会往原容器里填充，不受影响。
+ * 内置的已加载资源清单紧跟在 header 容器之后。用空组件隐藏整组启动信息，
+ * 宿主仍可往原容器填充内容，卸载时再恢复显示。
  */
 function adoptResources(header: Component): void {
 	if (!ADOPTS_RESOURCES) return;
@@ -53,8 +53,12 @@ function adoptResources(header: Component): void {
 	const index = parent ? parent.children.findIndex(holdsHeader) + 1 : -1;
 	if (!parent || index < 1) return;
 
-	const slot = parent.children[index] as ResourceSlot;
-	runtime.resources = slot.resources ?? (slot as Container);
+	const slot = parent.children[index] as ResourceSlot | undefined;
+	if (!slot) return;
+	const resources = slot.resources ?? (slot as Container);
+	if (!Array.isArray(resources.children)) return;
+
+	runtime.resources = resources;
 	runtime.resourcesSlot = { parent, index };
 	const placeholder: ResourceSlot = { ...EMPTY, resources: runtime.resources };
 	parent.children[index] = placeholder;
@@ -64,6 +68,8 @@ function adoptResources(header: Component): void {
 function restoreResources(): void {
 	const { resources, resourcesSlot } = runtime;
 	if (resources && resourcesSlot) resourcesSlot.parent.children[resourcesSlot.index] = resources;
+	runtime.resources = undefined;
+	runtime.resourcesSlot = undefined;
 }
 
 function install(ctx: ExtensionContext): void {
@@ -89,8 +95,7 @@ export default function piTui(pi: ExtensionAPI) {
 	pi.on("session_start", (_event, ctx) => {
 		if (ctx.mode !== "tui") return;
 		runtime.ctx = ctx;
-		// 对话框样式只依赖各类的 render() 输出，类不存在时 patch() 会自行跳过；
-		// 1.9.x 的对话框布局与 1.8.x 一致，不再跟着资源清单的版本门一起关闭。
+		// 对话框按类名和 render() 输出接管，缺失的类会自行跳过。
 		applyPanelStyle();
 		install(ctx);
 		scheduleWorkspaceRefresh(pi);

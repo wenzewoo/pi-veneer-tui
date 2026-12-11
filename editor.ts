@@ -106,7 +106,7 @@ export class PiTuiEditor extends CustomEditor {
 	/** 正文行：竖条 + 编辑器内容，整行铺满面板底色。 */
 	private contentRow(line: string, first: boolean, width: number, inner: number): string {
 		const body = first && this.getText() === "" ? this.placeholder(inner) : pad(line, inner);
-		return fillPanel(`${this.bar()} ${body}`, width, FIELD_BG);
+		return fillPanel(`${this.bar()}${body}`, width, FIELD_BG);
 	}
 
 	private blankRow(width: number): string {
@@ -116,14 +116,14 @@ export class PiTuiEditor extends CustomEditor {
 	/** 补全菜单：同一块面板内，当前行与已勾选行用底色区分。 */
 	private menuRows(lines: readonly string[], width: number, inner: number): string[] {
 		return restyleListRows(lines).map(({ text, tone }) =>
-			fillPanel(`${this.bar()} ${pad(text, inner)}`, width, rowBackground(tone)),
+			fillPanel(`${this.bar()}${pad(text, inner)}`, width, rowBackground(tone)),
 		);
 	}
 
-	/** 空输入时在光标后显示占位提示。 */
+	/** 空输入时保留光标块作为焦点提示，与提示文字隔开一列。 */
 	private placeholder(width: number): string {
 		const cursor = `${this.focused ? CURSOR_MARKER : ""}${renderFakeCursor(" ")}`;
-		const hint = fit(PLACEHOLDER, width - 1);
-		return cursor + activeTheme().fg("dim", hint) + " ".repeat(width - 1 - visibleWidth(hint));
+		const hint = fit(PLACEHOLDER, width - 2);
+		return `${cursor} ${activeTheme().fg("dim", hint)}${pad("", width - 2 - visibleWidth(hint))}`;
 	}
 }

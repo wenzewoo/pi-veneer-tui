@@ -142,7 +142,8 @@ export function levelBars(level: string | undefined): string {
 
 /**
  * 占用率画成细粒进度条：整数格用满块，剩下的用 1/8 块补，
- * 非零占用至少露出一格，颜色跨 50%/80% 转折。
+ * 非零占用至少露出一格，颜色跨 50%/80% 转折。空格用细点占位，
+ * 避免 `░` 在深色终端里连成一片看不出的灰带。
  */
 export function meter(percent: number, cells: number): string {
 	const t = activeTheme();
@@ -154,7 +155,7 @@ export function meter(percent: number, cells: number): string {
 	const tone = value >= 80 ? "error" : value >= 50 ? "warning" : "success";
 	const filled = full + (partial ? 1 : 0);
 	const solid = t.fg(tone, "█".repeat(full) + partial);
-	return `${solid}${t.fg("dim", "░".repeat(Math.max(0, cells - filled)))}`;
+	return `${solid}${t.fg("dim", "·".repeat(Math.max(0, cells - filled)))}`;
 }
 
 /** 工作态脉冲色：在 base 与高光之间按相位呼吸，和输入区竖条共用同一相位。 */

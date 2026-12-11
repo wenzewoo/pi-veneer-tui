@@ -6,7 +6,7 @@ export const runtime: {
 	ctx?: ExtensionContext;
 	tui?: TUI;
 	branch?: string;
-	/** 内置的已加载资源容器：被摘出组件树后，由横幅读取并渲染成表格。 */
+	/** 内置的已加载资源容器：暂时摘出组件树，卸载时恢复。 */
 	resources?: Container;
 	resourcesSlot?: { parent: Container; index: number };
 	working: boolean;

@@ -12,7 +12,7 @@ import { activeContext, activeTheme, runtime } from "./runtime.ts";
 import { fit, formatCwd, pad, tailPath } from "./ui.ts";
 
 const RESET = "\x1b[0m";
-/** 和编辑器面板的左边缘齐平（竖条所在列）。 */
+/** 和输入框面板的左边缘齐平（状态竖条所在列）。 */
 const MARGIN = 0;
 const LOGO_WIDTH = 4;
 /** 分支再长也要给路径留出 `…/目录` 的位置。 */

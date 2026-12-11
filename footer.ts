@@ -40,11 +40,11 @@ function join(parts: readonly string[], separator: string): string {
 	return parts.filter(Boolean).join(separator);
 }
 
-/** 工作态指示：工作时是随相位呼吸的实心菱形，空闲是暗色空心菱形，宽度恒为 1 列。 */
+/** 工作态指示：空心圆/实心圆，宽度恒为 1 列，工作时随相位呼吸。 */
 function statusDot(): string {
 	const t = activeTheme();
-	if (!runtime.working) return t.fg("dim", "◇");
-	return `${pulseAnsi(t.colors.accent)}◆\x1b[39m`;
+	if (!runtime.working) return t.fg("dim", "○");
+	return `${pulseAnsi(t.colors.accent)}●\x1b[39m`;
 }
 
 /** 上下文占用：平时只给百分比上暗色，越接近上限越换警示色。 */

@@ -40,9 +40,9 @@ A changelog is shown on the first launch after the `version` field in `package.j
 
 | Area | Stock Pi | pi-veneer-tui |
 | --- | --- | --- |
-| Startup banner | Logo + text list of loaded resources | Logo + workspace path, branch, and the resource list rendered as an aligned table |
+| Startup banner | Logo + text list of loaded resources | Logo + workspace path and branch, aligned with the input box edge; loaded-resource information is hidden |
 | Footer | One line of key facts | Two-column layout: status dot, model, thinking level, workspace diff, cost, context meter; the workspace path degrades to its tail on narrow terminals |
-| Input box | Plain text between thin rules | Filled panel with a status bar on the left that follows the thinking level and pulses while the agent works |
+| Input box | Plain text between thin rules | Filled panel with a status bar on the left that follows the thinking level and pulses while the agent works; the idle placeholder keeps the cursor block as a focus hint, one column away from the hint text |
 | Autocomplete menu | Thin-ruled list | Same panel, selection and checked rows shown by background color instead of `→` / `✓` |
 | Dialogs | Thin-ruled boxes | Same filled panel; the two-column gutter matches the slash-command menu (accent bar for the current row, check mark for checked rows); titles, descriptions, hints and list labels share one left edge, consecutive blank rows collapse to one, and one row of padding sits above and below |
 | Turn statistics | Nothing | One persisted line per turn: time, tok/s, the turn's ending context (cached) and all output it generated |
@@ -55,15 +55,13 @@ Selectors that Pi does not export from its package root, such as `ScopedModelsSe
 
 ## Compatibility
 
-| Pi version | Banner table | Dialog panels | Header / footer / editor |
+| Pi version | Hide startup resources | Dialog panels | Header / footer / editor |
 | --- | --- | --- | --- |
 | 1.8.x | yes | yes | yes |
-| 1.9.x | no | yes | yes |
+| 1.9.x | yes | yes | yes |
 | other | no | classes present | yes |
 
-The banner table reaches into the resource container's position in the component tree, so it stays gated behind an exact `1.8.x` version check (`index.ts`). The dialog panels patch the built-in dialog classes by name: each class is checked at runtime and silently skipped when it is missing, so the panel style also applies on 1.9.x. The header, footer, editor and turn statistics only use the public extension API and work on any version that has `setHeader` / `setFooter` / `setEditorComponent`.
-
-If the banner table stops applying on a newer Pi, that is the version gate, not a bug in the rest of the skin.
+Hiding startup resources relies on the resource container following the header container in Pi's component tree. This layout is checked on 1.8.x and 1.9.x; other versions keep the built-in resource display. The original container is restored when the extension unloads. The dialog panels patch the built-in dialog classes by name: each class is checked at runtime and silently skipped when it is missing. The header, footer, editor and turn statistics use the public extension API.
 
 ## Colours
 

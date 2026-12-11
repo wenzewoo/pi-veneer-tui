@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.2]
+
+- Startup resource sections are hidden on Pi 1.9.x as well, and the banner starts at the input box edge
+- The idle editor keeps its cursor block as a focus hint, one column away from the placeholder;
+  the body and autocomplete menu start one column after the status bar
+- The footer context meter fills its empty cells with dots instead of shaded blocks, so a low
+  reading no longer turns into a grey band
+- The footer status indicator is a hollow/filled circle
+
 ## [0.2.1]
 
 - Turn statistics now match pi-acp's definition: one line per user turn (all model requests until
